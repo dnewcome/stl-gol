@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D Game of Life</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0a0a0f;
+      color: #e0e0e0;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    #canvas-container {
+      flex: 1;
+      position: relative;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    #panel {
+      width: 260px;
+      background: #12121a;
+      border-left: 1px solid #2a2a3a;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+    }
+
+    h1 {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #8080ff;
+    }
+
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .section-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #606080;
+      font-weight: 600;
+    }
+
+    .mode-buttons {
+      display: flex;
+      gap: 4px;
+    }
+
+    .mode-btn {
+      flex: 1;
+      padding: 8px 4px;
+      font-size: 11px;
+      border: 1px solid #2a2a4a;
+      background: #1a1a2a;
+      color: #8888aa;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: center;
+    }
+
+    .mode-btn.active {
+      background: #2a2a5a;
+      border-color: #5555cc;
+      color: #aaaaff;
+    }
+
+    .mode-btn:hover:not(.active) {
+      border-color: #3a3a5a;
+      color: #aaaacc;
+    }
+
+    .upload-area {
+      border: 2px dashed #2a2a4a;
+      border-radius: 6px;
+      padding: 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-size: 12px;
+      color: #606080;
+    }
+
+    .upload-area:hover {
+      border-color: #5555cc;
+      color: #aaaaff;
+      background: #1a1a2a;
+    }
+
+    .upload-area.has-file {
+      border-color: #44aa44;
+      color: #88dd88;
+      background: #0a1a0a;
+    }
+
+    #file-input { display: none; }
+
+    .controls {
+      display: flex;
+      gap: 4px;
+    }
+
+    button {
+      flex: 1;
+      padding: 8px;
+      font-size: 12px;
+      border: 1px solid #2a2a4a;
+      background: #1a1a2a;
+      color: #aaaacc;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    button:hover {
+      background: #2a2a4a;
+      border-color: #5555cc;
+      color: #ccccff;
+    }
+
+    button:active {
+      background: #3a3a6a;
+    }
+
+    button.primary {
+      background: #2a2a5a;
+      border-color: #5555cc;
+      color: #aaaaff;
+    }
+
+    button.primary:hover {
+      background: #3a3a7a;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #8080a0;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #6666ff;
+      cursor: pointer;
+    }
+
+    input[type="number"] {
+      width: 100%;
+      padding: 6px 8px;
+      background: #1a1a2a;
+      border: 1px solid #2a2a4a;
+      border-radius: 4px;
+      color: #aaaacc;
+      font-size: 12px;
+    }
+
+    input[type="number"]:focus {
+      outline: none;
+      border-color: #5555cc;
+    }
+
+    #status {
+      font-size: 11px;
+      color: #606080;
+      padding: 8px;
+      background: #0f0f18;
+      border-radius: 4px;
+      min-height: 40px;
+      line-height: 1.5;
+    }
+
+    #status.error { color: #ff6666; }
+    #status.ok { color: #66cc66; }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+    }
+
+    .stat {
+      background: #0f0f18;
+      border-radius: 4px;
+      padding: 6px 8px;
+      font-size: 10px;
+    }
+
+    .stat-val {
+      font-size: 16px;
+      font-weight: 600;
+      color: #8888ff;
+    }
+
+    .stat-key {
+      color: #505060;
+      margin-top: 2px;
+    }
+
+    #loading-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(10,10,15,0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 12px;
+      color: #8888ff;
+      font-size: 14px;
+    }
+
+    #loading-overlay.visible { display: flex; }
+
+    .spinner {
+      width: 32px;
+      height: 32px;
+      border: 3px solid #2a2a4a;
+      border-top-color: #6666ff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .rules-info {
+      font-size: 10px;
+      color: #505068;
+      line-height: 1.6;
+    }
+
+    .rules-info b { color: #7070a0; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container">
+    <canvas id="canvas"></canvas>
+    <div id="loading-overlay">
+      <div class="spinner"></div>
+      <span id="loading-text">Processing...</span>
+    </div>
+  </div>
+
+  <div id="panel">
+    <h1>3D Game of Life</h1>
+
+    <div class="section">
+      <div class="section-label">Mode</div>
+      <div class="mode-buttons">
+        <div class="mode-btn active" data-mode="surface">Surface</div>
+        <div class="mode-btn" data-mode="voxel">Voxel</div>
+      </div>
+      <div class="rules-info" id="rules-info">
+        <b>Surface:</b> GoL on mesh triangles. Each triangle is a cell; neighbors share an edge.
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-label">Shape</div>
+      <div class="upload-area" id="upload-area">
+        <div>Drop STL here</div>
+        <div style="font-size:10px;margin-top:4px;">or click to browse</div>
+        <input type="file" id="file-input" accept=".stl">
+      </div>
+      <button id="btn-default">Use Default Shape</button>
+    </div>
+
+    <div class="section">
+      <div class="section-label">Simulation</div>
+      <div class="controls">
+        <button class="primary" id="btn-play">&#9654; Play</button>
+        <button id="btn-step">Step</button>
+        <button id="btn-reset">Reset</button>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">
+          <span>Speed</span>
+          <span id="speed-val">5 gen/s</span>
+        </div>
+        <input type="range" id="speed-slider" min="1" max="30" value="5">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">
+          <span>Initial density</span>
+          <span id="density-val">30%</span>
+        </div>
+        <input type="range" id="density-slider" min="5" max="80" value="30">
+      </div>
+    </div>
+
+    <div class="section" id="voxel-options" style="display:none">
+      <div class="section-label">Voxel Options</div>
+      <div class="slider-row">
+        <div class="slider-label">
+          <span>Resolution</span>
+          <span id="res-val">35</span>
+        </div>
+        <input type="range" id="res-slider" min="10" max="60" value="35">
+      </div>
+      <button id="btn-rebuild">Rebuild Grid</button>
+    </div>
+
+    <div class="section">
+      <div class="section-label">Stats</div>
+      <div class="stat-grid">
+        <div class="stat">
+          <div class="stat-val" id="stat-gen">0</div>
+          <div class="stat-key">Generation</div>
+        </div>
+        <div class="stat">
+          <div class="stat-val" id="stat-alive">0</div>
+          <div class="stat-key">Alive</div>
+        </div>
+        <div class="stat">
+          <div class="stat-val" id="stat-cells">0</div>
+          <div class="stat-key">Total cells</div>
+        </div>
+        <div class="stat">
+          <div class="stat-val" id="stat-fps">0</div>
+          <div class="stat-key">FPS</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-label">Status</div>
+      <div id="status">Load a shape or use the default to begin.</div>
+    </div>
+  </div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
